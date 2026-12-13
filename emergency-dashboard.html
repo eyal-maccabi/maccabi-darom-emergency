@@ -551,6 +551,8 @@ let CURRENT_USER = "";
 let CURRENT_SCOPE = "*";   // רשימת ערים מותרות לעריכה: "*" | מזהי ערים | area:<מרחב> | district:<מחוז>, מופרדים ב-";"
 // PoC: ההרשאה נבדקת בצד הלקוח בלבד (מסתירה/מנתבת, לא אוכפת). אכיפה אמיתית = אופציה ג׳ (שרת).
 function canEditCity(id){ return CURRENT_ROLE === "editor" && matchScope(CURRENT_SCOPE, id); }
+// צפייה: כל משתמש רואה רק ערים שברשימת ה-cities שלו (viewer: צפייה בלבד; editor: צפייה + עריכה)
+function canViewCity(id){ return matchScope(CURRENT_SCOPE, id); }
 function isEditor(){ return canEditCity(typeof CITY_ID==="undefined" ? "ashkelon" : CITY_ID); }
 
 function gateParseCSV(text){
@@ -608,7 +610,7 @@ function tryGateLogin(){
     if(typeof renderPhones==="function") renderPhones($("#ph-search")?$("#ph-search").value:"");
     if(typeof renderRoles==="function") renderRoles();
     if(typeof renderGallery==="function") renderGallery();
-    if(typeof renderCityPicker==="function") renderCityPicker();
+    if(typeof ensureAllowedCity==="function") ensureAllowedCity();
   } else {
     err.textContent = "שם משתמש או סיסמה שגויים.";
   }
@@ -1009,7 +1011,7 @@ function renderProfile(){
   PHONE_GROUPS.forEach(g=>{ if(g.dynamic==="roles") g.name = rolesGroupName(); });
 }
 function renderCityPicker(){
-  const cs=CITIES_BAKED.cities||[], wrap=$("#city-pick"); if(!wrap) return;
+  const cs=allowedCities(), wrap=$("#city-pick"); if(!wrap) return;
   wrap.hidden = cs.length<2;
   const byArea=new Map();
   cs.forEach(c=>{ const k=c.area||""; if(!byArea.has(k)) byArea.set(k,[]); byArea.get(k).push(c); });
@@ -1026,8 +1028,13 @@ function renderAllCity(){
   renderSubtabs(); renderChecklist(); renderPhones($("#ph-search")?$("#ph-search").value:""); renderUnified(); renderEquipment();
   renderScenarios(); renderGallery(); renderCityPicker();
 }
+function allowedCities(){ return (CITIES_BAKED.cities||[]).filter(c=>canViewCity(c.id)); }
+function ensureAllowedCity(){
+  if(canViewCity(CITY_ID)) { renderCityPicker(); return; }
+  const a=allowedCities(); if(a.length) selectCity(a[0].id);
+}
 function selectCity(id){
-  if(!cityInfo(id)) id=DEFAULT_CITY;
+  if(!cityInfo(id) || !canViewCity(id)){ const a=allowedCities(); id = a.length ? a[0].id : DEFAULT_CITY; }
   if(typeof closeEditModal==="function" && editCtx) closeEditModal();
   CITY_ID=id; localStorage.setItem(LS_CITY,id);
   bindCityKeys();

@@ -223,6 +223,7 @@ footer{max-width:1200px; margin:14px auto 0; padding:0 4px; display:flex; justif
   <div class="spacer"></div>
   <div class="city-pick" id="city-pick" hidden><label for="city-select">עיר</label><select id="city-select" aria-label="בחירת עיר"></select><span class="edit-badge" id="edit-badge"></span></div>
   <div class="clock" id="clock">--:--:--</div>
+  <button class="mini-btn" id="refresh-btn" onclick="hardRefresh()" title="משוך את הגרסה העדכנית" hidden>🔄 רענן</button>
   <button class="level-pill" style="cursor:pointer; border:none" onclick="logoutGate()" title="התנתק וחזור למסך הכניסה">⏏ התנתק</button>
   <div class="level-pill"><span class="level-dot" id="lv-dot"></span><span id="lv-name">קבע מצב כוננות</span></div>
 </header>
@@ -533,7 +534,7 @@ function sha256(message) {
   return H.map(x => x.toString(16).padStart(8,"0")).join("");
 }
 
-const GATE_URL = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-ashkelon-emergency/main/data/access.csv";
+const GATE_URL = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-darom-emergency/main/data/access.csv";
 const LS_GATE_UNLOCKED = "ems_gate_unlocked_v1";
 const LS_GATE_ROLE = "ems_gate_role_v1";
 const LS_GATE_USER = "ems_gate_user_v1";
@@ -933,7 +934,7 @@ let PHONE_GROUPS = [
 var CITY_ID = "ashkelon";
 var PROFILE = {};
 const DEFAULT_CITY = "ashkelon";
-const RAW_ROOT = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-ashkelon-emergency/main/";
+const RAW_ROOT = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-darom-emergency/main/";
 const LS_CITY = "ems_city_v1";
 const ASHQ_DEFAULTS = JSON.parse(JSON.stringify({ROLES,CHECKLISTS,ORDER,FLOORS,UNIFIED_KEY,UNIFIED_ROOMS,EQUIPMENT_FLOORS,SCENARIOS,PHONE_GROUPS}));
 /*BAKED_START*/
@@ -1605,7 +1606,7 @@ function loadSyncCacheOffline(){
  * גלוי — רק SHA-256 hash, מול data/admin.csv בריפו (עדכון הקובץ הזה —
  * כמו כל קובץ אחר בריפו — מוגבל בפועל למי שיש לו הרשאת כתיבה בגיטהאב).
  */
-const ADMIN_CSV_URL = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-ashkelon-emergency/main/data/admin.csv";
+const ADMIN_CSV_URL = "https://raw.githubusercontent.com/eyal-maccabi/maccabi-darom-emergency/main/data/admin.csv";
 const LS_SETTINGS_UNLOCKED = "ems_settings_unlocked_v1";
 
 async function sha256Hex(text){
@@ -1673,7 +1674,7 @@ function resetAllCache(){
  * מהדשבורד הזה בלבד — לא פורמט שסקאנרים של GitHub מכירים, ומוגבל
  * ל-paths בתוך data/ של הריפו הזה ולא יותר, גם אם ייחשף.
  */
-const GH_OWNER="eyal-maccabi", GH_REPO="maccabi-ashkelon-emergency", GH_BRANCH="main";
+const GH_OWNER="eyal-maccabi", GH_REPO="maccabi-darom-emergency", GH_BRANCH="main";
 const WRITE_PROXY_URL = "https://maccabi-ashkelon-write-proxy.eyal-maccabi.workers.dev";
 const APP_SECRET = "35e36ec1d006c4f2c8633dc930365f26";
 const LS_GH_PAT="ems_gh_pat_v1";
@@ -2127,6 +2128,40 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   });
 }
+
+/* ================= רענון אוטומטי/ידני לגרסה העדכנית (PWA) ================= */
+const BUILD_ID = "2026-12-14a";
+async function hardRefresh(){
+  const btn = document.getElementById("refresh-btn");
+  if(!navigator.onLine){ if(btn) btn.textContent="📴 אין אינטרנט"; setTimeout(()=>{ if(btn) btn.textContent="🔄 רענן"; },2500); return; }
+  if(btn) btn.textContent="מרענן…";
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    if(reg) await reg.update();
+  }catch(e){}
+  location.reload();
+}
+(function(){
+  if(location.protocol==="file:" || !("serviceWorker" in navigator)) return;
+  const btn = document.getElementById("refresh-btn");
+  if(btn){ btn.hidden=false; btn.title="גרסה "+BUILD_ID+" — לחץ למשיכת העדכנית"; }
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState==="hidden"){ hiddenAt = Date.now(); return; }
+    // חזרה מהרקע: אם עברו 2+ דקות ויש רשת — טען מחדש כדי לקבל את הגרסה העדכנית
+    if(hiddenAt && Date.now()-hiddenAt > 120000 && navigator.onLine){
+      const ae = document.activeElement;
+      const editing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+      if(!editing && document.getElementById("edit-modal").hidden) location.reload();
+    }
+    hiddenAt = 0;
+  });
+  // כשה-SW החדש משתלט — טען מחדש פעם אחת
+  let had = !!navigator.serviceWorker.controller, reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", ()=>{
+    if(had && !reloaded){ reloaded = true; location.reload(); }
+  });
+})();
 
 /* ================= PWA INSTALL (כפתור גלוי להורדה/התקנה לשימוש אופליין) ================= */
 let deferredInstallPrompt = null;

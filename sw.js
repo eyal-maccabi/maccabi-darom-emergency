@@ -3,7 +3,7 @@
 // מופיעים מיד כשיש רשת, ובלי רשת (או רשת איטית מ-4 שניות) האפליקציה והנתונים נטענים מהמטמון.
 // (בעבר: cache-first — גרם להצגת נתונים ישנים עד רענון שני.)
 
-const CACHE_NAME = "emergency-ashkelon-v20";
+const CACHE_NAME = "emergency-ashkelon-v21";
 const APP_SHELL = [
   "./emergency-dashboard.html",
   "./manifest.json",
